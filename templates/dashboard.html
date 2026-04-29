@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - AI Complaint Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: #0a0a1a;
+            color: #e0e0ff;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .bg-grid {
+            position: fixed; inset: 0;
+            background-image:
+                linear-gradient(rgba(102,126,234,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(102,126,234,0.03) 1px, transparent 1px);
+            background-size: 60px 60px; z-index: 0; pointer-events: none;
+        }
+        .bg-orb { position: fixed; border-radius: 50%; filter: blur(100px); opacity: 0.25; z-index: 0; animation: orbDrift 12s ease-in-out infinite; pointer-events: none; }
+        .bg-orb.o1 { width: 500px; height: 500px; background: #667eea; top: -15%; left: -10%; }
+        .bg-orb.o2 { width: 400px; height: 400px; background: #764ba2; bottom: -15%; right: -10%; animation-delay: -4s; }
+        .bg-orb.o3 { width: 300px; height: 300px; background: #00d4ff; top: 50%; left: 50%; animation-delay: -8s; opacity: 0.12; }
+        @keyframes orbDrift { 0%,100% { transform: translate(0,0); } 50% { transform: translate(25px,-15px); } }
+
+        .particle { position: fixed; border-radius: 50%; opacity: 0; z-index: 0; pointer-events: none; animation: pFloat linear infinite; }
+        @keyframes pFloat { 0% { opacity:0; transform:translateY(100vh); } 15% { opacity:0.6; } 85% { opacity:0.2; } 100% { opacity:0; transform:translateY(-10vh); } }
+
+        /* Top Bar */
+        .topbar {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(10,10,26,0.85); backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(102,126,234,0.1);
+            padding: 14px 30px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .topbar-brand {
+            font-size: 20px; font-weight: 800;
+            background: linear-gradient(135deg, #667eea, #00d4ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .topbar-actions { display: flex; align-items: center; gap: 10px; }
+        .topbar-badge { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; background: rgba(102,126,234,0.15); color: #a0aaf0; border: 1px solid rgba(102,126,234,0.15); }
+        .topbar-btn {
+            padding: 8px 18px; border-radius: 10px; text-decoration: none;
+            font-size: 13px; font-weight: 600; transition: all 0.3s; border: 1px solid transparent;
+        }
+        .topbar-btn.home { background: rgba(0,212,255,0.1); color: #00d4ff; border-color: rgba(0,212,255,0.15); }
+        .topbar-btn.home:hover { background: rgba(0,212,255,0.2); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(0,212,255,0.15); }
+        .topbar-btn.logout { background: rgba(255,0,110,0.1); color: #ff4488; border-color: rgba(255,0,110,0.15); }
+        .topbar-btn.logout:hover { background: rgba(255,0,110,0.2); transform: translateY(-1px); }
+
+        .container { max-width: 1100px; margin: 0 auto; padding: 30px 20px; position: relative; z-index: 1; }
+
+        .page-title {
+            font-size: 28px; font-weight: 800; margin-bottom: 28px;
+            background: linear-gradient(135deg, #667eea, #00d4ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .page-title span { -webkit-text-fill-color: rgba(160,170,220,0.4); font-weight: 400; font-size: 20px; }
+
+        /* Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 30px; }
+        .stat-card {
+            background: rgba(15,15,35,0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(102,126,234,0.08);
+            border-radius: 18px;
+            padding: 24px;
+            position: relative; overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            opacity: 0; transform: translateY(25px);
+        }
+        .stat-card.visible { opacity: 1; transform: translateY(0); }
+        .stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+        .stat-card::before {
+            content: ''; position: absolute; top: 0; left: 0;
+            width: 100%; height: 3px;
+        }
+        .stat-card.total::before { background: linear-gradient(90deg, #667eea, #00d4ff); }
+        .stat-card.pending::before { background: linear-gradient(90deg, #ffaa00, #ff6600); }
+        .stat-card.resolved::before { background: linear-gradient(90deg, #00d464, #00d4ff); }
+        .stat-card.high::before { background: linear-gradient(90deg, #ff006e, #ff4488); }
+
+        .stat-card:hover::before { height: 3px; box-shadow: 0 0 15px currentColor; }
+        .stat-icon { font-size: 28px; margin-bottom: 12px; filter: drop-shadow(0 0 10px rgba(102,126,234,0.3)); }
+        .stat-number { font-size: 38px; font-weight: 800; color: #fff; line-height: 1; margin-bottom: 6px; }
+        .stat-label { font-size: 12px; color: rgba(160,170,220,0.5); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; }
+
+        /* Two Column Grid */
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 28px; }
+        @media (max-width: 768px) { .dashboard-grid { grid-template-columns: 1fr; } }
+
+        .card {
+            background: rgba(15,15,35,0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(102,126,234,0.08);
+            border-radius: 18px; overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            transition: all 0.4s;
+            opacity: 0; transform: translateY(25px);
+        }
+        .card.visible { opacity: 1; transform: translateY(0); }
+        .card:hover { border-color: rgba(102,126,234,0.15); }
+        .card-header {
+            padding: 18px 22px;
+            border-bottom: 1px solid rgba(102,126,234,0.06);
+            font-size: 15px; font-weight: 700; color: #e0e8ff;
+            display: flex; align-items: center; gap: 8px;
+        }
+
+        /* Categories */
+        .category-list { padding: 16px 22px; }
+        .category-item { display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid rgba(102,126,234,0.04); }
+        .category-item:last-child { border-bottom: none; }
+        .category-name { font-size: 14px; font-weight: 500; color: rgba(200,208,240,0.8); min-width: 100px; }
+        .category-bar-wrapper { flex: 1; margin: 0 15px; background: rgba(102,126,234,0.06); border-radius: 4px; height: 6px; overflow: hidden; }
+        .category-bar { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #667eea, #00d4ff); transition: width 1s ease; box-shadow: 0 0 8px rgba(102,126,234,0.3); }
+        .category-count { background: rgba(102,126,234,0.15); color: #a0aaf0; padding: 3px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; border: 1px solid rgba(102,126,234,0.1); }
+
+        /* Progress Ring */
+        .progress-section { padding: 25px 22px; display: flex; flex-direction: column; align-items: center; }
+        .progress-ring-container { position: relative; width: 160px; height: 160px; margin-bottom: 18px; }
+        .progress-ring { transform: rotate(-90deg); }
+        .progress-ring-bg { fill: none; stroke: rgba(102,126,234,0.08); stroke-width: 12; }
+        .progress-ring-fill { fill: none; stroke: url(#progressGradient); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 1.5s ease; }
+        .progress-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; }
+        .progress-percent { font-size: 34px; font-weight: 800; color: #fff; }
+        .progress-label-text { font-size: 11px; color: rgba(160,170,220,0.5); text-transform: uppercase; letter-spacing: 1.5px; }
+        .progress-legend { display: flex; gap: 20px; }
+        .legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: rgba(160,170,220,0.6); }
+        .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .legend-dot.res { background: #00d464; box-shadow: 0 0 6px rgba(0,212,100,0.4); }
+        .legend-dot.pen { background: #ffaa00; box-shadow: 0 0 6px rgba(255,170,0,0.4); }
+
+        /* Table */
+        .table-card { margin-bottom: 30px; }
+        .complaints-table-wrap { overflow-x: auto; }
+        .complaints-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .complaints-table th { text-align: left; padding: 12px 18px; color: rgba(160,170,220,0.5); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; background: rgba(10,10,26,0.5); }
+        .complaints-table td { padding: 12px 18px; border-top: 1px solid rgba(102,126,234,0.04); color: rgba(200,208,240,0.7); }
+        .complaints-table tr:hover td { background: rgba(102,126,234,0.03); }
+
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+        .badge-emergency { background: rgba(255,0,0,0.2); color: #ff3333; border: 1px solid rgba(255,0,0,0.3); font-weight: 800; }
+        .badge-high { background: rgba(255,0,110,0.15); color: #ff4488; border: 1px solid rgba(255,0,110,0.2); }
+        .badge-medium { background: rgba(255,170,0,0.15); color: #ffaa00; border: 1px solid rgba(255,170,0,0.2); }
+        .badge-low { background: rgba(0,212,100,0.15); color: #00d464; border: 1px solid rgba(0,212,100,0.2); }
+        .badge-pending { background: rgba(255,170,0,0.12); color: #ffaa00; border: 1px solid rgba(255,170,0,0.2); }
+        .badge-resolved { background: rgba(0,212,100,0.12); color: #00d464; border: 1px solid rgba(0,212,100,0.2); }
+
+        .empty-state { padding: 50px 22px; text-align: center; color: rgba(160,170,220,0.3); font-size: 14px; }
+
+        @media (max-width: 600px) {
+            .topbar { padding: 12px 16px; flex-wrap: wrap; gap: 8px; }
+            .container { padding: 20px 14px; }
+            .page-title { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-orb o1"></div>
+    <div class="bg-orb o2"></div>
+    <div class="bg-orb o3"></div>
+
+    <div class="topbar">
+        <div class="topbar-brand">📊 Command Center</div>
+        <div class="topbar-actions">
+            <span class="topbar-badge">👤 {{ session['username'] }}</span>
+            <a href="/" class="topbar-btn home">🏠 Home</a>
+            <a href="/logout" class="topbar-btn logout">Logout</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="page-title">Overview <span>& Analytics</span></div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card total" data-animate>
+                <div class="stat-icon">📋</div>
+                <div class="stat-number">{{ total }}</div>
+                <div class="stat-label">Total Complaints</div>
+            </div>
+            <div class="stat-card pending" data-animate>
+                <div class="stat-icon">⏳</div>
+                <div class="stat-number">{{ pending }}</div>
+                <div class="stat-label">Pending</div>
+            </div>
+            <div class="stat-card resolved" data-animate>
+                <div class="stat-icon">✅</div>
+                <div class="stat-number">{{ resolved }}</div>
+                <div class="stat-label">Resolved</div>
+            </div>
+            <div class="stat-card high" data-animate>
+                <div class="stat-icon">🔴</div>
+                <div class="stat-number">{{ high_priority }}</div>
+                <div class="stat-label">High Priority</div>
+            </div>
+        </div>
+
+        <!-- Two Columns -->
+        <div class="dashboard-grid">
+            <div class="card" data-animate>
+                <div class="card-header">📂 Category Breakdown</div>
+                <div class="category-list">
+                    {% if categories %}
+                        {% for cat, count in categories.items() %}
+                        <div class="category-item">
+                            <span class="category-name">{{ cat }}</span>
+                            <div class="category-bar-wrapper">
+                                <div class="category-bar" style="width: {{ (count / total * 100) if total > 0 else 0 }}%;"></div>
+                            </div>
+                            <span class="category-count">{{ count }}</span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">No categories yet</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card" data-animate>
+                <div class="card-header">📈 Resolution Rate</div>
+                <div class="progress-section">
+                    {% set percent = ((resolved / total * 100) | round | int) if total > 0 else 0 %}
+                    <div class="progress-ring-container">
+                        <svg class="progress-ring" width="160" height="160">
+                            <defs>
+                                <linearGradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" style="stop-color:#00d464;" />
+                                    <stop offset="100%" style="stop-color:#00d4ff;" />
+                                </linearGradient>
+                            </defs>
+                            <circle class="progress-ring-bg" cx="80" cy="80" r="65" />
+                            <circle class="progress-ring-fill" cx="80" cy="80" r="65"
+                                stroke-dasharray="408.4"
+                                stroke-dashoffset="{{ 408.4 - (408.4 * percent / 100) }}" />
+                        </svg>
+                        <div class="progress-text">
+                            <div class="progress-percent">{{ percent }}%</div>
+                            <div class="progress-label-text">Resolved</div>
+                        </div>
+                    </div>
+                    <div class="progress-legend">
+                        <div class="legend-item"><span class="legend-dot res"></span> Resolved ({{ resolved }})</div>
+                        <div class="legend-item"><span class="legend-dot pen"></span> Pending ({{ pending }})</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Complaints Table -->
+        <div class="card table-card" data-animate>
+            <div class="card-header">🕒 Recent Complaints</div>
+            <div class="complaints-table-wrap">
+                {% if complaints %}
+                <table class="complaints-table">
+                    <thead>
+                        <tr><th>#</th><th>Title</th><th>Category</th><th>Priority</th><th>Status</th><th>By</th><th>Actions (Admin)</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for c in complaints|reverse %}
+                        <tr>
+                            <td>{{ loop.revindex }}</td>
+                            <td style="color:#e0e8ff;font-weight:500;">{{ c.title }}</td>
+                            <td>{{ c.category }}</td>
+                            <td><span class="badge badge-{{ c.priority|lower }}">{{ c.priority }}</span></td>
+                            <td><span class="badge badge-{{ c.status|lower }}">{{ c.status }}</span></td>
+                            <td>{{ c.submitted_by }}</td>
+                            <td>
+                                <form action="/upload_admin_image/{{ c.id }}" method="POST" enctype="multipart/form-data" style="display:inline-flex; gap: 5px; flex-direction:column;">
+                                    <select name="image_type" style="padding: 4px; border-radius: 4px; font-size: 11px; background: rgba(10,10,26,0.6); color: #fff; border: 1px solid rgba(102,126,234,0.3);">
+                                        <option value="before">Before</option>
+                                        <option value="after">After</option>
+                                    </select>
+                                    <div style="display:flex; gap:5px;">
+                                        <input type="file" name="image" accept="image/*" style="font-size: 10px; width: 140px; color: #a0aaf0;" required>
+                                        <button type="submit" style="padding: 2px 8px; background: #667eea; color: #fff; border:none; border-radius:4px; font-size: 11px; cursor: pointer;">Upload</button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">No data available yet</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Scroll animations
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry, i) => {
+                if (entry.isIntersecting) {
+                    setTimeout(() => entry.target.classList.add('visible'), i * 100);
+                }
+            });
+        }, { threshold: 0.1 });
+        document.querySelectorAll('[data-animate]').forEach(el => observer.observe(el));
+        setTimeout(() => {
+            document.querySelectorAll('[data-animate]').forEach(el => {
+                if (el.getBoundingClientRect().top < window.innerHeight) el.classList.add('visible');
+            });
+        }, 100);
+
+        // Particles
+        for (let i = 0; i < 20; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = Math.random() * 100 + '%';
+            p.style.width = p.style.height = (Math.random() * 3 + 1) + 'px';
+            p.style.background = ['#667eea','#00d4ff','#764ba2'][Math.floor(Math.random()*3)];
+            p.style.animationDuration = (Math.random() * 8 + 5) + 's';
+            p.style.animationDelay = (Math.random() * 8) + 's';
+            document.body.appendChild(p);
+        }
+    </script>
+</body>
+</html>
